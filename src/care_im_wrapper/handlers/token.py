@@ -218,7 +218,9 @@ def is_wait_time_update_due(
         return False
 
     updates_left = int(plugin_settings.WAIT_TIME_MAX_UPDATES) - (len(sent_events) - 1)
-    if not any((event.variable_values or {}).get("near_front") for event in sent_events):
+    if int(plugin_settings.WAIT_TIME_NEAR_FRONT_POSITION) > 0 and not any(
+        (event.variable_values or {}).get("near_front") for event in sent_events
+    ):
         if is_near_front(queue_wait, token_wait):
             return updates_left > 0
         # The last update is kept for when the patient is near the front.

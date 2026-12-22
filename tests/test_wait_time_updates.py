@@ -142,6 +142,18 @@ class WaitTimeUpdateTests(WaitTimeUpdateTestBase):
         self.assertEqual(self.get_messages(tokens[4]), ["40 minutes"])
         self.assertEqual(self.get_messages(tokens[5]), ["50 minutes"])
 
+    @override_settings(
+        PLUGIN_CONFIGS={"care_im_wrapper": {"WAIT_TIME_NEAR_FRONT_POSITION": 0, "WAIT_TIME_MAX_UPDATES": 1}}
+    )
+    def test_no_update_is_kept_when_near_front_messages_are_off(self):
+        tokens = self.issue_tokens(6)
+        self.move(tokens[0], "IN_PROGRESS")
+        self.pass_minutes(25)
+
+        self.scan()
+
+        self.assertEqual(self.get_messages(tokens[5]), ["50 minutes", "40 minutes"])
+
     def test_near_front_is_sent_once(self):
         tokens = self.issue_tokens(4)
         self.pass_minutes(10)
