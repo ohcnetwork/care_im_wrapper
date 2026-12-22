@@ -182,7 +182,18 @@ DEFAULTS = {
     "WAIT_TIME_TRIGGER_SLUG": "wait_time_update",
     "APPOINTMENT_REMINDER_LEAD_SECONDS": 24 * 60 * 60,
     "APPOINTMENT_REMINDER_SCAN_INTERVAL_SECONDS": 15 * 60,
+    # Used only when CARE has no live estimate for the token (see handlers.token.estimate_wait).
     "WAIT_TIME_MINUTES_PER_TOKEN": 5,
+    # How far the expected time must move from the last message before a corrected one is sent.
+    "WAIT_TIME_UPDATE_THRESHOLD_MINUTES": 15,
+    # Place in the waiting list at which a patient is told once that their turn is near.
+    "WAIT_TIME_NEAR_FRONT_POSITION": 2,
+    "WAIT_TIME_UPDATE_MIN_GAP_MINUTES": 10,
+    # Messages per token after the one sent at issue; 0 turns the updates off.
+    "WAIT_TIME_MAX_UPDATES": 3,
+    # Delay between a token change and the recalculation, so a burst of changes is one run.
+    "WAIT_TIME_UPDATE_DELAY_SECONDS": 10,
+    "WAIT_TIME_UPDATE_SCAN_INTERVAL_SECONDS": 5 * 60,
     "NOTIFICATION_TEMPLATE_VARIABLE_MAPPINGS": {
         "appointment_update": {
             "header_status": "{{ status }}",

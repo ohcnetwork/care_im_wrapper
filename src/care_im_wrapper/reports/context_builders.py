@@ -304,8 +304,8 @@ class TokenContext(SingleObjectContextBuilder):
             display="Estimated waiting time",
             preview_value="45 minutes",
             description=(
-                "Estimated wait: time until the booked slot starts for a scheduled token, "
-                "or how many tokens are still ahead in the queue for a walk-in"
+                "Estimated wait: CARE's live estimate for a queue of today, otherwise the time until "
+                "the booked slot starts, or how many tokens are still ahead in the queue for a walk-in"
             ),
         ),
     }

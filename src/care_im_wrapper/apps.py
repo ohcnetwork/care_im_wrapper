@@ -24,6 +24,7 @@ class CareImWrapperConfig(AppConfig):
         from care_im_wrapper.tasks import (
             dispatch_pending_notification_recipients,
             send_appointment_reminders,
+            send_wait_time_updates,
             sync_notification_templates,
         )
 
@@ -46,4 +47,9 @@ class CareImWrapperConfig(AppConfig):
                 plugin_settings.APPOINTMENT_REMINDER_SCAN_INTERVAL_SECONDS,
                 send_appointment_reminders.s(),  # pyright: ignore[reportFunctionMemberAccess]
                 name="care_im_wrapper: send appointment reminders",
+            )
+            sender.add_periodic_task(
+                plugin_settings.WAIT_TIME_UPDATE_SCAN_INTERVAL_SECONDS,
+                send_wait_time_updates.s(),  # pyright: ignore[reportFunctionMemberAccess]
+                name="care_im_wrapper: send wait time updates",
             )

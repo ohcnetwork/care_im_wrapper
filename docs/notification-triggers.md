@@ -1,7 +1,8 @@
 # Notification triggers
 
 Fifteen triggers. Each fires from a `post_save` signal, so doing the action through the UI,
-the API or the Django shell all work the same way.
+the API or the Django shell all work the same way. `appointment_reminder` and the updates of
+`wait_time_update` also need celery beat.
 
 | Trigger | Template | Fires when |
 |---|---|---|
@@ -15,7 +16,7 @@ the API or the Django shell all work the same way.
 | `appointment_in_consultation` | `appointment_update` | a booking moves to `in_consultation` |
 | `appointment_fulfilled` | `appointment_update` | a booking moves to `fulfilled` |
 | `appointment_reminder` | `event_reminder` | the sweep finds a `booked` slot starting within 24h |
-| `wait_time_update` | `wait_time_update` | a queue Token is issued to a patient |
+| `wait_time_update` | `wait_time_update` | a queue Token is issued to a patient, its estimate moves, or its turn is near |
 | `invoice_issued` | `invoice_status` | an Invoice moves to `issued` |
 | `invoice_cancelled` | `invoice_status` | an `issued` or `balanced` Invoice moves to `cancelled` or `entered_in_error` |
 | `payment_recorded` | `payment_status` | a PaymentReconciliation reaches `complete` |
@@ -44,7 +45,7 @@ already there does not re-fire.
 `default_variable_values` — so adding a status needs no new template approval from Meta. CARE
 also has an `arrived` status, distinct from `checked_in`; nothing is wired to it.
 
-**`appointment_reminder`** is the only time-driven one. It sweeps every 15 minutes; to run
+**`appointment_reminder`** is time-driven. It sweeps every 15 minutes; to run
 it now:
 
 ```bash
@@ -56,8 +57,38 @@ send_appointment_reminders()"
 A booking is reminded once — the sweep skips anything that already has a reminder event, so
 it is safe to re-run.
 
-**`wait_time_update`** counts down to the booking's slot when the token has one, and falls
-back to queue position for a walk-in. A token with no patient is skipped.
+**`wait_time_update`** sends CARE's live estimate for a queue of today, the same one that
+waiting room displays show. For a queue of another day, and on CARE versions without live
+estimates (`care.emr.utils.queue_wait_time`), it counts down to the booking's slot when the
+token has one, and falls back to queue position for a walk-in. A token with no patient is
+skipped.
+
+After the message at issue, a token that is still waiting gets further ones, with the same
+template and variables:
+
+- a corrected estimate, when the expected clock time moved by at least 15 minutes since the
+  last message. Remaining minutes that go down as time passes are not a change.
+- one message when the patient is near the front: among the next 2 tokens, and not held back
+  by a later booked slot. A token that is near the front at issue gets no second message.
+
+A queue is rechecked shortly after one of its tokens is changed, and every 5 minutes, because
+a slow consultation changes waits without any save. Nothing is sent before the queue opens
+(its first slot of the day has started or a token was called), nor to a token that got no
+message at issue. A patient who is due but not called yet is not told so again. The last of
+the updates is kept for the near-front message. Deactivating the trigger stops all of these
+messages.
+
+| Setting | Default | |
+|---|---|---|
+| `WAIT_TIME_UPDATE_THRESHOLD_MINUTES` | 15 | move of the expected time that sends a corrected estimate |
+| `WAIT_TIME_NEAR_FRONT_POSITION` | 2 | place in the waiting list that counts as near the front; 0 turns this message off |
+| `WAIT_TIME_UPDATE_MIN_GAP_MINUTES` | 10 | shortest time between two messages for a token |
+| `WAIT_TIME_MAX_UPDATES` | 3 | messages for a token after the one at issue; 0 turns updates off |
+| `WAIT_TIME_UPDATE_DELAY_SECONDS` | 10 | delay after a token change, so a burst of changes is one recalculation |
+| `WAIT_TIME_UPDATE_SCAN_INTERVAL_SECONDS` | 300 | interval of the periodic recheck |
+
+Each event keeps `expected_at` and `near_front` in its `variable_values` next to the template
+variables. Later updates are compared with them.
 
 **`invoice_cancelled`** fires from `issued` or `balanced` only. Cancelling a draft stays
 silent, even though CARE's cancel endpoint and the billing UI both accept one — the patient

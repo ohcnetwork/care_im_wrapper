@@ -124,7 +124,7 @@ documented by their defaults in {py:mod}`care_im_wrapper.settings` and rarely ne
    docker compose exec -T backend python manage.py seed_notification_variable_mappings
    ```
 
-3. **Run celery *and* celery beat.** The plugin registers three periodic tasks on startup,
+3. **Run celery *and* celery beat.** The plugin registers four periodic tasks on startup,
    and none of them run without beat:
 
    | Task | Interval |
@@ -132,6 +132,7 @@ documented by their defaults in {py:mod}`care_im_wrapper.settings` and rarely ne
    | dispatch pending notification recipients | `NOTIFICATION_DISPATCH_INTERVAL_SECONDS` (120 s) |
    | sync notification templates | `TEMPLATE_SYNC_INTERVAL_SECONDS` (6 h) |
    | send appointment reminders | `APPOINTMENT_REMINDER_SCAN_INTERVAL_SECONDS` (15 min) |
+   | send wait time updates | `WAIT_TIME_UPDATE_SCAN_INTERVAL_SECONDS` (5 min) |
 
 :::{note}
 While a Meta number is unverified, it will only message recipients on the app's allowed

@@ -253,7 +253,14 @@ For each: the action creates a `NotificationEvent` and `NotificationRecipient`, 
 - [ ] a token whose slot already started falls back to queue position
 - [ ] a walk-in uses queue position × `[WAIT_TIME_MINUTES_PER_TOKEN = 5]`
 - [ ] a token with no patient is skipped
-- [ ] updating a token does not re-fire
+- [ ] for a queue of today, the message has the same wait as the waiting room display
+- [ ] editing a token's note does not re-fire
+- [ ] cancel enough waiting tokens to move the estimate by `[WAIT_TIME_UPDATE_THRESHOLD_MINUTES = 15]` — the patients behind them get an earlier time
+- [ ] leave a token in progress for much longer than usual — the next scan sends a later time
+- [ ] a patient who becomes one of the next `[WAIT_TIME_NEAR_FRONT_POSITION = 2]` gets one message
+- [ ] no two messages for a token within `[WAIT_TIME_UPDATE_MIN_GAP_MINUTES = 10]`, and at most `[WAIT_TIME_MAX_UPDATES = 3]` after the first
+- [ ] a called, finished or cancelled token gets no update
+- [ ] with the trigger inactive, the scan sends and logs nothing
 - [ ] `invoice_issued` — move an invoice to `issued`
 - [ ] a draft invoice stays silent
 - [ ] re-saving an issued invoice does not re-fire

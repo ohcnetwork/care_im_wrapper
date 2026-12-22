@@ -377,6 +377,57 @@ def send_appointment_reminders() -> None:
 
 
 @shared_task
+def send_queue_wait_time_updates(queue_id: int) -> None:
+    """Sends the corrected estimates that are due for the waiting tokens of one queue."""
+    from care.emr.models.scheduling.token import TokenQueue  # pyright: ignore[reportMissingImports]
+
+    from care_im_wrapper.handlers.token import (
+        are_wait_time_updates_enabled,
+        get_wait_time_update_key,
+        send_due_wait_time_updates,
+    )
+
+    # Cleared before reading the queue, so a change made during this run queues another one.
+    cache.delete(get_wait_time_update_key(queue_id))
+
+    if not are_wait_time_updates_enabled():
+        return
+
+    with transaction.atomic():
+        # A second worker waits here, then finds the events the first one created. no_key lets
+        # new tokens be issued in the meantime.
+        queue = TokenQueue.objects.select_for_update(no_key=True).filter(pk=queue_id, date=timezone.localdate()).first()
+        if queue is not None:
+            send_due_wait_time_updates(queue)
+
+
+@shared_task
+def send_wait_time_updates() -> None:
+    """Rechecks today's queues, since a slow consultation changes waits without any save."""
+    from care.emr.models.scheduling.token import Token  # pyright: ignore[reportMissingImports]
+    from care.emr.resources.scheduling.token.spec import TokenStatusOptions  # pyright: ignore[reportMissingImports]
+
+    from care_im_wrapper.handlers.token import are_wait_time_updates_enabled, queue_wait_time_update
+
+    if not are_wait_time_updates_enabled():
+        return
+
+    queue_ids = (
+        Token.objects.filter(
+            queue__date=timezone.localdate(),
+            status=TokenStatusOptions.CREATED.value,
+            sub_queue__isnull=True,
+            patient__isnull=False,
+        )
+        .order_by()
+        .values_list("queue_id", flat=True)
+        .distinct()
+    )
+    for queue_id in queue_ids:
+        queue_wait_time_update(queue_id)
+
+
+@shared_task
 def dispatch_pending_notification_recipients() -> None:
     """Safety net for recipients real-time dispatch never delivered."""
     stale_cutoff = timezone.now() - timedelta(seconds=int(plugin_settings.DISPATCH_CLAIM_STALE_SECONDS))
