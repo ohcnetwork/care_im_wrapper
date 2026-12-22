@@ -128,6 +128,20 @@ class WaitTimeUpdateTests(WaitTimeUpdateTestBase):
 
         self.assertEqual(self.get_messages(tokens[7]), ["1 hour 10 minutes", "30 minutes"])
 
+    def test_nothing_is_sent_after_closing(self):
+        tokens = self.issue_tokens(6)
+        self.move(tokens[0], "IN_PROGRESS")
+        self.pass_minutes(10)
+        self.move(tokens[0], "FULFILLED")
+        self.pass_minutes(61)
+        for token in tokens[1:4]:
+            self.move(token, "CANCELLED")
+
+        self.scan()
+
+        self.assertEqual(self.get_messages(tokens[4]), ["40 minutes"])
+        self.assertEqual(self.get_messages(tokens[5]), ["50 minutes"])
+
     def test_near_front_is_sent_once(self):
         tokens = self.issue_tokens(4)
         self.pass_minutes(10)

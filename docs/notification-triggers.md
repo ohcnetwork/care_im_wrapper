@@ -72,10 +72,11 @@ template and variables:
   by a later booked slot. A token that is near the front at issue gets no second message.
 
 A queue is rechecked shortly after one of its tokens is changed, and every 5 minutes, because
-a slow consultation changes waits without any save. Nothing is sent before the queue opens
-(its first slot of the day has started or a token was called), nor to a token that got no
-message at issue. A patient who is due but not called yet is not told so again. The last of
-the updates is kept for the near-front message. Deactivating the trigger stops all of these
+a slow consultation changes waits without any save. Messages are only sent from the first slot
+of the day until an hour after the last one, or within an hour of a patient being called or
+served, so not at midnight or in the evening after closing. A token that got no message at
+issue gets no updates. A patient who is due but not called yet is not told so again. The last
+of the updates is kept for the near-front message. Deactivating the trigger stops all of these
 messages.
 
 | Setting | Default | |

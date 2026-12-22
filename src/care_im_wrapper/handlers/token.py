@@ -13,7 +13,7 @@ from care.emr.resources.scheduling.token.spec import TokenStatusOptions  # pyrig
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Max, Min, Q
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
@@ -40,6 +40,9 @@ _PENDING_TOKEN_STATUSES = (
     TokenStatusOptions.IN_PROGRESS.value,
     TokenStatusOptions.UNFULFILLED.value,
 )
+
+# A queue still runs this long after its last slot, or after a patient was called or served.
+_QUEUE_IDLE_LIMIT = timedelta(hours=1)
 
 # Outlasts any normal wait for a worker; a lost task then blocks its queue only this long.
 _UPDATE_KEY_TIMEOUT_SECONDS = 5 * 60
@@ -175,17 +178,20 @@ def queue_wait_time_update(queue_id: int) -> None:
         )
 
 
-def has_queue_opened(queue: TokenQueue) -> bool:
-    """Whether a slot of today has started or a token was called. Until then the estimate is only a guess
-    of the opening time, and could reach patients at midnight."""
+def is_queue_running(queue: TokenQueue) -> bool:
+    """Whether it is in the slot hours of today, or a token was called or served recently.
+    Otherwise the estimate is only a guess, and could reach patients at midnight or after closing."""
     now = timezone.localtime()
+    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    hours = TokenSlot.objects.filter(
+        resource_id=queue.resource_id,
+        start_datetime__gte=day_start,
+        start_datetime__lt=day_start + timedelta(days=1),
+    ).aggregate(start=Min("start_datetime"), end=Max("end_datetime"))
+    if hours["start"] and hours["start"] <= now <= hours["end"] + _QUEUE_IDLE_LIMIT:
+        return True
     return (
-        TokenSlot.objects.filter(
-            resource_id=queue.resource_id,
-            start_datetime__gte=now.replace(hour=0, minute=0, second=0, microsecond=0),
-            start_datetime__lte=now,
-        ).exists()
-        or Token.objects.filter(queue=queue)
+        Token.objects.filter(queue=queue, modified_date__gte=now - _QUEUE_IDLE_LIMIT)
         .filter(
             Q(sub_queue__isnull=False)
             | Q(
@@ -196,6 +202,7 @@ def has_queue_opened(queue: TokenQueue) -> bool:
                 ]
             )
         )
+        .exclude(status__in=[TokenStatusOptions.CANCELLED.value, TokenStatusOptions.ENTERED_IN_ERROR.value])
         .exists()
     )
 
@@ -234,7 +241,7 @@ def is_wait_time_update_due(
 
 def send_due_wait_time_updates(queue: TokenQueue) -> None:
     """Messages the waiting patients whose estimate moved. The caller must hold a lock on the queue."""
-    queue_wait = estimate_queue_wait(queue) if estimate_queue_wait and has_queue_opened(queue) else None
+    queue_wait = estimate_queue_wait(queue) if estimate_queue_wait and is_queue_running(queue) else None
     if queue_wait is None or not queue_wait.tokens:
         return
 
